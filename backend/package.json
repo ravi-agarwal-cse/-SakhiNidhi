@@ -1,0 +1,32 @@
+{
+  "name": "sakhinidhi-backend",
+  "version": "1.0.0",
+  "description": "Standalone Cloud Backend & Sync API for SakhiNidhi SHG Accounting Platform",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "build": "echo 'Backend ready'",
+    "dev": "node --watch server.js"
+  },
+  "keywords": [
+    "sakhinidhi",
+    "backend",
+    "supabase",
+    "shg",
+    "offline-sync",
+    "express"
+  ],
+  "author": "SakhiNidhi Team",
+  "license": "MIT",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "morgan": "^1.10.0"
+  }
+}
+

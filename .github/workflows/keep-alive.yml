@@ -1,0 +1,24 @@
+name: Render Backend 24/7 Keep-Alive
+
+on:
+  schedule:
+    # Runs every 10 minutes (cron format: minute hour day month dayofweek)
+    - cron: '*/10 * * * *'
+  workflow_dispatch: # Allows manual trigger from GitHub Actions UI
+
+jobs:
+  ping-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping Render Backend Health Check
+        run: |
+          echo "Pinging SakhiNidhi Render Backend..."
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 https://sakhinidhi-backend.onrender.com/health)
+          echo "Response HTTP Status: $HTTP_STATUS"
+          if [ "$HTTP_STATUS" -eq 200 ]; then
+            echo "✅ Render backend is active, healthy, and awake!"
+          else
+            echo "⚠️ Non-200 status received: $HTTP_STATUS"
+          fi
+

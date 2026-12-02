@@ -1,0 +1,157 @@
+name: Build React Native Android APK & AAB
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build SakhiNidhi React Native APK & AAB
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle Cache
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: 'mobile/package.json'
+
+      - name: Install Mobile Dependencies
+        run: |
+          cd mobile
+          npm install
+
+      - name: Accept Android SDK Licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+
+      - name: Generate Android Native Project via Expo Prebuild
+        run: |
+          cd mobile
+          npx expo prebuild --platform android --clean
+
+      - name: Grant Execute Permission to Gradlew
+        run: chmod +x ./mobile/android/gradlew
+
+      - name: Configure Gradle & Standalone Offline Build
+        run: |
+          sed -i 's/1.9.24/1.9.25/g' mobile/android/build.gradle || true
+          echo "org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m" >> mobile/android/gradle.properties
+          echo "org.gradle.parallel=true" >> mobile/android/gradle.properties
+          echo "android.kotlinVersion=1.9.25" >> mobile/android/gradle.properties
+          echo "kotlinVersion=1.9.25" >> mobile/android/gradle.properties
+          echo "compose.suppressKotlinVersionCompatibilityCheck=true" >> mobile/android/gradle.properties
+          # Optimize APK size by packaging real Android mobile hardware architectures (arm64-v8a, armeabi-v7a)
+          echo "reactNativeArchitectures=arm64-v8a,armeabi-v7a" >> mobile/android/gradle.properties
+          # Explicitly enforce Hermes bytecode compilation in release builds
+          echo "hermesEnabled=true" >> mobile/android/gradle.properties
+          # Enable R8/ProGuard shrinking to reduce APK size to ~25MB
+          echo "android.enableMinifyInReleaseBuilds=true" >> mobile/android/gradle.properties
+          # Ensure release build uses debug keystore so it creates a signed, standalone offline APK
+          sed -i 's/signingConfig signingConfigs.release/signingConfig signingConfigs.debug/g' mobile/android/app/build.gradle || true
+
+      - name: Build Standalone Release APK
+        run: |
+          cd mobile/android
+          ./gradlew assembleRelease -Pandroid.kotlinVersion=1.9.25 -PkotlinVersion=1.9.25 -Pcompose.suppressKotlinVersionCompatibilityCheck=true --no-daemon --stacktrace
+
+      - name: Build Standalone Release AAB (Play Store Bundle)
+        run: |
+          cd mobile/android
+          ./gradlew bundleRelease -Pandroid.kotlinVersion=1.9.25 -PkotlinVersion=1.9.25 -Pcompose.suppressKotlinVersionCompatibilityCheck=true --no-daemon --stacktrace
+
+      - name: Prepare Direct APK & AAB
+        run: |
+          # Locate release APK
+          APK_PATH=$(find mobile/android/app/build/outputs/apk/release -type f -name "*.apk" 2>/dev/null | head -n 1)
+          if [ -z "$APK_PATH" ]; then
+            APK_PATH=$(find mobile/android/app/build/outputs/apk -type f -name "*.apk" 2>/dev/null | head -n 1)
+          fi
+          echo "Found APK: $APK_PATH"
+          cp "$APK_PATH" SakhiNidhi.apk
+          mkdir -p public/downloads
+          cp SakhiNidhi.apk public/downloads/sakhinidhi.apk
+
+          # Locate release AAB
+          AAB_PATH=$(find mobile/android/app/build/outputs/bundle/release -type f -name "*.aab" 2>/dev/null | head -n 1)
+          if [ -n "$AAB_PATH" ]; then
+            echo "Found AAB: $AAB_PATH"
+            cp "$AAB_PATH" SakhiNidhi.aab
+            cp SakhiNidhi.aab public/downloads/sakhinidhi.aab
+          fi
+
+          ls -lh SakhiNidhi.apk SakhiNidhi.aab 2>/dev/null || ls -lh SakhiNidhi.apk
+
+      - name: Verify Standalone Offline Bundle & Architecture in APK & AAB
+        run: |
+          echo "=== Verifying APK Archive Contents ==="
+          if ! unzip -l SakhiNidhi.apk | grep -q "assets/index.android.bundle"; then
+            echo "CRITICAL ERROR: assets/index.android.bundle is MISSING from SakhiNidhi.apk!"
+            unzip -l SakhiNidhi.apk | head -n 30
+            exit 1
+          fi
+          echo "SUCCESS: assets/index.android.bundle verified in SakhiNidhi.apk"
+
+          MAGIC=$(unzip -p SakhiNidhi.apk assets/index.android.bundle | head -c 4 | od -An -tx1 | tr -d ' \n')
+          if [ "$MAGIC" != "c61fbc03" ]; then
+            echo "CRITICAL ERROR: assets/index.android.bundle is NOT compiled Hermes bytecode (header=$MAGIC)!"
+            exit 1
+          fi
+          echo "SUCCESS: assets/index.android.bundle verified as Hermes bytecode ($MAGIC)"
+
+          if ! unzip -l SakhiNidhi.apk | grep -q "lib/arm64-v8a/"; then
+            echo "CRITICAL ERROR: lib/arm64-v8a/ native libraries missing from SakhiNidhi.apk!"
+            exit 1
+          fi
+          echo "SUCCESS: lib/arm64-v8a/ architecture libraries verified in SakhiNidhi.apk"
+
+          if [ -f SakhiNidhi.aab ]; then
+            echo "=== Verifying AAB Archive Contents ==="
+            if ! unzip -l SakhiNidhi.aab | grep -q "index.android.bundle"; then
+              echo "CRITICAL ERROR: index.android.bundle is MISSING from SakhiNidhi.aab!"
+              unzip -l SakhiNidhi.aab | head -n 30
+              exit 1
+            fi
+            echo "SUCCESS: index.android.bundle verified in SakhiNidhi.aab"
+          fi
+
+      - name: Upload APK and AAB Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: SakhiNidhi-Release-Builds
+          path: |
+            SakhiNidhi.apk
+            SakhiNidhi.aab
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish Direct APK & AAB to GitHub Releases (No Zip)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          gh release delete latest --yes || true
+          git push --delete origin latest || true
+          gh release create latest SakhiNidhi.apk SakhiNidhi.aab \
+            --title "SakhiNidhi Android App (Latest React Native APK & AAB)" \
+            --notes "Standalone lightweight release build (~25-35MB) with offline SQLite, bundled index.android.bundle, and Hindi TTS. Includes direct installable APK and Play Store AAB."
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
