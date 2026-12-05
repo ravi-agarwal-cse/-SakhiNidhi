@@ -8,11 +8,15 @@
  */
 
 import audioService from './audioService';
+import { NativeSpeech, getSpeechLocale, isNativeAndroid } from './nativeSpeech';
+import i18n from '../i18n/i18n';
+import { showToast } from './toast';
 
 let cachedVoices = [];
 let audioCtx = null;
 let activeUtterance = null;
 let isAudioUnlocked = false;
+let activeNativeTtsListener = null;
 
 /**
  * Universal Mobile AudioContext with Auto-Recovery
@@ -392,7 +396,7 @@ const KNOWN_TRIBAL_NAME_TRANSLITS = {
 
 /**
  * Intelligent Meeting Voice Command Parser
- * Recognizes attendance and saving amounts by member name across all 5 languages.
+ * Recognizes supported attendance phrases and member names; amount-word parsing currently covers Hindi and English, with digit extraction for all recognition locales.
  * e.g. "सीता 100", "सुमित्रा 50", "पार्वती सौ", "Birbaha 200", "सब उपस्थित"
  */
 export function parseMeetingVoiceCommand(spokenText, members = []) {
@@ -637,6 +641,57 @@ export function sanitizeSpokenText(text, _lang = 'hi') {
   return str;
 }
 
+/** Native Android TTS adapter used by the Capacitor APK. */
+async function speakWithNative(text, lang, rate, onEnd, onFallback) {
+  const utteranceId = `sakhinidhi-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  let finished = false;
+  const finish = async () => {
+    if (finished) return;
+    finished = true;
+    activeUtterance = null;
+    if (activeNativeTtsListener) {
+      try { await activeNativeTtsListener.remove(); } catch {}
+      activeNativeTtsListener = null;
+    }
+    if (onEnd) {
+      try { onEnd(); } catch {}
+    }
+  };
+
+  try {
+    if (activeNativeTtsListener) {
+      try { await activeNativeTtsListener.remove(); } catch {}
+      activeNativeTtsListener = null;
+    }
+    activeUtterance = { native: true, utteranceId };
+    activeNativeTtsListener = await NativeSpeech.addListener('ttsFinished', event => {
+      if (event?.utteranceId === utteranceId) finish();
+    });
+    const result = await NativeSpeech.speak({
+      text,
+      languageTag: getSpeechLocale(lang),
+      rate,
+      utteranceId
+    });
+    if (result?.usedFallback) {
+      const fallback = { requestedLanguage: lang, spokenLanguage: result.spokenLanguage };
+      if (onFallback) onFallback(fallback);
+      else showToast(i18n.t('voice.fallback_notice', 'Hindi voice fallback: this phone has no voice for the selected language.'), 'info');
+    }
+    // Some Android TTS engines fail to deliver onDone on particular devices.
+    setTimeout(finish, Math.max(5000, text.length * 180));
+    return true;
+  } catch (error) {
+    console.warn('Native Android TTS unavailable; trying browser speech output:', error);
+    if (activeNativeTtsListener) {
+      try { await activeNativeTtsListener.remove(); } catch {}
+      activeNativeTtsListener = null;
+    }
+    activeUtterance = null;
+    return false;
+  }
+}
+
 /**
  * High-Reliability Text-To-Speech with Dynamic Multi-Language Selection
  * Automatically synchronizes with current app language (hi, en, sat, ho, mun)
@@ -663,6 +718,13 @@ export async function speak(text, options = {}) {
 
   // Ensure AudioContext is warm
   unlockAudio();
+
+  // Capacitor APK: use Android's native TTS first. If the requested tribal-language
+  // voice is not installed, the native adapter reports its Hindi fallback explicitly.
+  if (isNativeAndroid()) {
+    const nativeStarted = await speakWithNative(cleanText, lang, rate, onEnd, options.onFallback);
+    if (nativeStarted) return;
+  }
 
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     if (onEnd) onEnd();
@@ -722,6 +784,11 @@ export async function speak(text, options = {}) {
     if (selectedVoice) {
       utterance.voice = selectedVoice;
     }
+    if (!isEnglish && !['hi', 'hi-IN'].includes(String(lang))) {
+      const fallback = { requestedLanguage: lang, spokenLanguage: targetLang };
+      if (options.onFallback) options.onFallback(fallback);
+      else showToast(i18n.t('voice.fallback_notice', 'Hindi voice fallback: this phone has no voice for the selected language.'), 'info');
+    }
 
     let finished = false;
     const cleanup = () => {
@@ -772,13 +839,16 @@ export function speakAmount(amount, prefix = '') {
  * Stop any ongoing speech
  */
 export function stopSpeaking() {
+  if (activeUtterance?.native && isNativeAndroid()) {
+    NativeSpeech.stopSpeaking().catch(() => {});
+  }
+  if (activeNativeTtsListener) {
+    try { activeNativeTtsListener.remove(); } catch {}
+    activeNativeTtsListener = null;
+  }
+  activeUtterance = null;
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    try {
-      if (activeUtterance) {
-        activeUtterance = null;
-      }
-      window.speechSynthesis.cancel();
-    } catch {}
+    try { window.speechSynthesis.cancel(); } catch {}
   }
 }
 
@@ -801,34 +871,36 @@ export function triggerHaptic(type = 'success') {
 
 let activeRecognition = null;
 
-/**
- * Safely stops and cleans up any active speech recognition session
- */
-export function stopVoiceRecognition() {
-  if (activeRecognition) {
-    try {
-      activeRecognition.abort();
-    } catch {}
-    activeRecognition = null;
-  }
+function removeNativeRecognitionListeners(session) {
+  if (!session?.listeners) return;
+  session.listeners.forEach(listener => {
+    try { listener.remove(); } catch {}
+  });
+  session.listeners = [];
 }
 
-/**
- * Robust Speech Recognition Wrapper
- * Prevents audio corruption by stopping ongoing TTS before starting the microphone,
- * handling Android WebView permissions, and safely cleaning up on completion.
- */
-export function startVoiceRecognition({ onResult, onError, onEnd, lang = 'hi-IN' }) {
-  if (typeof window === 'undefined') return null;
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SpeechRecognition) {
-    if (onError) onError('Speech recognition not supported in this browser. Please use the keypad.');
-    return null;
+/** Safely stops and cleans up any active speech recognition session. */
+export function stopVoiceRecognition() {
+  const current = activeRecognition;
+  activeRecognition = null;
+  if (!current) return;
+
+  if (current.native) {
+    current.stopped = true;
+    NativeSpeech.stopRecognition().catch(() => {});
+    removeNativeRecognitionListeners(current);
+    return;
   }
 
-  // 1. Immediately stop any active speech synthesis and previous recognition
-  stopSpeaking();
-  stopVoiceRecognition();
+  try { current.abort(); } catch {}
+}
+
+function startBrowserVoiceRecognition({ onResult, onError, onEnd, lang = 'hi-IN' }) {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    if (onError) onError('Speech recognition is unavailable for this language/device. Please use the keypad.');
+    return null;
+  }
 
   try {
     const recognition = new SpeechRecognition();
@@ -836,54 +908,123 @@ export function startVoiceRecognition({ onResult, onError, onEnd, lang = 'hi-IN'
     recognition.continuous = false;
     recognition.interimResults = false;
     recognition.maxAlternatives = 3;
-
     activeRecognition = recognition;
-
     let isCompleted = false;
+    let endNotified = false;
+    const notifyEnd = () => {
+      if (endNotified) return;
+      endNotified = true;
+      onEnd?.();
+    };
 
     recognition.onresult = (event) => {
       if (isCompleted) return;
       isCompleted = true;
-
-      // Immediately abort and release the microphone hardware so no speaker audio leaks into mic
-      stopVoiceRecognition();
-
+      activeRecognition = null;
+      try { recognition.stop(); } catch {}
       try {
         const transcript = event.results?.[0]?.[0]?.transcript || '';
-        const parsedAmount = parseSpokenAmount(transcript);
-        if (onResult) {
-          onResult({ transcript, amount: parsedAmount });
-        }
-      } catch (err) {
-        if (onError) onError(err.message);
+        onResult?.({ transcript, amount: parseSpokenAmount(transcript) });
+      } catch (error) {
+        onError?.(error.message);
       }
     };
 
-    recognition.onerror = (err) => {
+    recognition.onerror = (event) => {
       isCompleted = true;
       activeRecognition = null;
-      // Benign events like user silence ('no-speech') or user cancel ('aborted') should not show scary errors
-      if (err.error === 'no-speech' || err.error === 'aborted') {
-        if (onEnd) onEnd();
+      if (event.error === 'no-speech' || event.error === 'aborted') {
+        notifyEnd();
         return;
       }
-      console.warn('SpeechRecognition notice:', err.error);
-      if (onError) onError(err.error || 'Mic error');
+      console.warn('SpeechRecognition notice:', event.error);
+      onError?.(event.error || 'Mic error');
     };
 
     recognition.onend = () => {
       isCompleted = true;
-      activeRecognition = null;
-      if (onEnd) onEnd();
+      if (activeRecognition === recognition) activeRecognition = null;
+      notifyEnd();
     };
 
     recognition.start();
     return recognition;
-  } catch (err) {
+  } catch (error) {
     activeRecognition = null;
-    console.warn('Failed to start speech recognition:', err);
-    if (onError) onError(err.message);
+    console.warn('Failed to start browser speech recognition:', error);
+    onError?.(error.message);
     return null;
   }
 }
 
+async function startNativeVoiceRecognition({ onResult, onError, onEnd, lang = 'hi-IN' }) {
+  const session = { native: true, stopped: false, listeners: [], resultReceived: false };
+  activeRecognition = session;
+
+  const finish = () => {
+    if (session.stopped) return;
+    session.stopped = true;
+    if (activeRecognition === session) activeRecognition = null;
+    removeNativeRecognitionListeners(session);
+    onEnd?.();
+  };
+
+  const attachListener = async (eventName, callback) => {
+    const listener = await NativeSpeech.addListener(eventName, callback);
+    if (session.stopped) {
+      try { await listener.remove(); } catch {}
+      return;
+    }
+    session.listeners.push(listener);
+  };
+
+  try {
+    await attachListener('speechResult', event => {
+      if (session.stopped) return;
+      session.resultReceived = true;
+      const transcript = event?.transcript || '';
+      onResult?.({ transcript, amount: parseSpokenAmount(transcript), engine: event?.engine || 'system' });
+    });
+    await attachListener('speechError', event => {
+      if (session.stopped) return;
+      const error = event?.error || 'speech-recognition-error';
+      onError?.({ error, code: event?.code, engine: event?.engine });
+    });
+    await attachListener('speechEnd', finish);
+
+    if (session.stopped) return session;
+    await NativeSpeech.startRecognition({ languageTag: lang, preferOffline: true });
+  } catch (error) {
+    if (session.stopped) return session;
+    session.stopped = true;
+    if (activeRecognition === session) activeRecognition = null;
+    removeNativeRecognitionListeners(session);
+    console.warn('Native Android recognition unavailable:', error);
+
+    // A browser speech service may still be available inside a compatible WebView.
+    return startBrowserVoiceRecognition({ onResult, onError, onEnd, lang });
+  }
+
+  return session;
+}
+
+/**
+ * Hybrid speech recognition: Android on-device recognizer first, Android system
+ * recognizer as the native fallback, then browser recognition where supported.
+ * The browser API may use an online provider; availability is browser-dependent.
+ */
+export function startVoiceRecognition({ onResult, onError, onEnd, lang = 'hi-IN' }) {
+  if (typeof window === 'undefined') {
+    onError?.('Speech recognition is unavailable. Please use the keypad.');
+    return null;
+  }
+
+  stopSpeaking();
+  stopVoiceRecognition();
+
+  if (isNativeAndroid()) {
+    return startNativeVoiceRecognition({ onResult, onError, onEnd, lang });
+  }
+
+  return startBrowserVoiceRecognition({ onResult, onError, onEnd, lang });
+}

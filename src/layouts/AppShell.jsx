@@ -122,10 +122,10 @@ export default function AppShell({
     onTabChange(tabId);
   };
 
-  const handleSelectLanguage = (code) => {
+  const handleSelectLanguage = async (code) => {
     playChime('tap');
     triggerHaptic('tap');
-    changeAppLanguage(code);
+    await changeAppLanguage(code);
     setShowLangMenu(false);
 
     // Instant audible confirmation in the newly selected language

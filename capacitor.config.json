@@ -2,11 +2,6 @@
   "appId": "org.sakhinidhi.app",
   "appName": "SakhiNidhi",
   "webDir": "dist",
-  "server": {
-    "url": "https://sakhi-nidhi.vercel.app/app",
-    "cleartext": true,
-    "androidScheme": "https"
-  },
   "plugins": {
     "SplashScreen": {
       "launchShowDuration": 1500,

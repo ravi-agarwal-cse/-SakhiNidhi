@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { getSpeechLocale } from '../lib/nativeSpeech';
 import { motion } from 'framer-motion';
 import { Delete, Mic, MicOff, RotateCcw, Volume2 } from 'lucide-react';
 import { triggerHaptic, startVoiceRecognition, stopVoiceRecognition, speak, playChime } from '../lib/voice';
@@ -103,7 +104,7 @@ export default function AmountKeypad({
     triggerHaptic('tap');
 
     startVoiceRecognition({
-      lang: i18n.language === 'en' ? 'en-IN' : 'hi-IN',
+      lang: getSpeechLocale(i18n.language),
       onResult: ({ transcript, amount }) => {
         stopVoiceRecognition();
         setIsListening(false);

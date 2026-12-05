@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, Image } from 'react-native';
+import { Platform, Image, TouchableOpacity, Text } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,10 +8,12 @@ import {
   Calendar,
   HandCoins,
   UserCheck,
-  FileText
+  FileText,
+  Languages
 } from 'lucide-react-native';
 
 import { colors } from '../theme/colors';
+import { useLanguage } from '../services/i18n';
 import HomeScreen from '../screens/HomeScreen';
 import MeetingScreen from '../screens/MeetingScreen';
 import LoansScreen from '../screens/LoansScreen';
@@ -23,6 +25,7 @@ const Tab = createBottomTabNavigator();
 export default function RootNavigator() {
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, Platform.OS === 'android' ? 10 : 16);
+  const { toggleLanguage, t } = useLanguage();
 
   return (
     <NavigationContainer>
@@ -34,6 +37,31 @@ export default function RootNavigator() {
           headerStyle: { backgroundColor: colors.surface, elevation: 1, shadowOpacity: 0.05 },
           headerShadowVisible: false,
           headerTitleStyle: { fontWeight: '900', color: colors.primary, fontSize: 17 },
+          headerRight: () => (
+            <TouchableOpacity
+              onPress={toggleLanguage}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel="Switch language"
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+                marginRight: 14,
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 16,
+                backgroundColor: colors.primaryLight || '#FFF0F5',
+                borderWidth: 1,
+                borderColor: colors.primary,
+              }}
+            >
+              <Languages size={15} color={colors.primary} strokeWidth={2.3} />
+              <Text style={{ color: colors.primary, fontWeight: '800', fontSize: 12 }}>
+                {t('langButtonLabel')}
+              </Text>
+            </TouchableOpacity>
+          ),
           tabBarStyle: {
             backgroundColor: colors.surface,
             borderTopWidth: 1,
@@ -57,14 +85,14 @@ export default function RootNavigator() {
           name="HomeTab"
           component={HomeScreen}
           options={{
-            title: 'सखीनिधि (SakhiNidhi)',
+            title: t('appTitle'),
             headerLeft: () => (
               <Image
                 source={require('../../assets/icon.png')}
                 style={{ width: 30, height: 30, marginLeft: 16, borderRadius: 15 }}
               />
             ),
-            tabBarLabel: 'होम',
+            tabBarLabel: t('tabHome'),
             tabBarIcon: ({ color, size }) => <Home size={size} color={color} strokeWidth={2.4} />
           }}
         />
@@ -72,8 +100,8 @@ export default function RootNavigator() {
           name="MeetingTab"
           component={MeetingScreen}
           options={{
-            title: 'साप्ताहिक बैठक',
-            tabBarLabel: 'बैठक',
+            title: t('headerMeeting'),
+            tabBarLabel: t('tabMeeting'),
             tabBarIcon: ({ color, size }) => <Calendar size={size} color={color} strokeWidth={2.4} />
           }}
         />
@@ -81,8 +109,8 @@ export default function RootNavigator() {
           name="LoansTab"
           component={LoansScreen}
           options={{
-            title: 'ऋण व किस्त',
-            tabBarLabel: 'ऋण',
+            title: t('headerLoans'),
+            tabBarLabel: t('tabLoans'),
             tabBarIcon: ({ color, size }) => <HandCoins size={size} color={color} strokeWidth={2.4} />
           }}
         />
@@ -90,8 +118,8 @@ export default function RootNavigator() {
           name="CkycTab"
           component={CkycScreen}
           options={{
-            title: 'सचिव CKYC केंद्र',
-            tabBarLabel: 'CKYC',
+            title: t('headerCkyc'),
+            tabBarLabel: t('tabCkyc'),
             tabBarIcon: ({ color, size }) => <UserCheck size={size} color={color} strokeWidth={2.4} />
           }}
         />
@@ -99,8 +127,8 @@ export default function RootNavigator() {
           name="ReportsTab"
           component={ReportsScreen}
           options={{
-            title: 'रिपोर्ट व पासबुक',
-            tabBarLabel: 'रिपोर्ट',
+            title: t('headerReports'),
+            tabBarLabel: t('tabReports'),
             tabBarIcon: ({ color, size }) => <FileText size={size} color={color} strokeWidth={2.4} />
           }}
         />

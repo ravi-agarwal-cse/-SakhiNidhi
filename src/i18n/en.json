@@ -254,5 +254,8 @@
     "loans": "Loans and EMI Screen. View active loans and installments.",
     "ckyc": "Secretary CKYC Hub. Verify member Aadhaar, PAN, photo, and signature.",
     "reports": "Reports and Passbook Screen. Download member passbooks and cash books."
+  },
+  "voice": {
+    "fallback_notice": "This device has no voice for the selected language. Its available fallback voice is being used."
   }
 }

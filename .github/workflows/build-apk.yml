@@ -68,7 +68,8 @@ jobs:
           # Enable R8/ProGuard shrinking to reduce APK size to ~25MB
           echo "android.enableMinifyInReleaseBuilds=true" >> mobile/android/gradle.properties
           # Ensure release build uses debug keystore so it creates a signed, standalone offline APK
-          sed -i 's/signingConfig signingConfigs.release/signingConfig signingConfigs.debug/g' mobile/android/app/build.gradle || true
+          sed -i 's/signingConfig signingConfigs.release/signingConfig signingConfigs.debug/g' mobile/android/app/build.gradle
+          grep -q 'signingConfig signingConfigs.debug' mobile/android/app/build.gradle || { echo 'Release APK signing configuration was not applied'; exit 1; }
 
       - name: Build Standalone Release APK
         run: |

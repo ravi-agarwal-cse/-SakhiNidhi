@@ -21,8 +21,10 @@ import {
 import { getDatabase } from '../services/db';
 import { syncMobileWithCloud } from '../services/sync';
 import { colors } from '../theme/colors';
+import { useLanguage } from '../services/i18n';
 
 export default function HomeScreen({ navigation }) {
+  const { t, language } = useLanguage();
   const [balance, setBalance] = useState({ fund: 15400, savings: 18200, loans: 5000 });
   const [refreshing, setRefreshing] = useState(false);
 
@@ -86,7 +88,9 @@ export default function HomeScreen({ navigation }) {
   const speakBalance = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     speakHindi(
-      `सखी मंडल का कुल कोष ${balance.fund} रुपये है। कुल बचत ${balance.savings} रुपये और बकाया ऋण ${balance.loans} रुपये है।`
+      language === 'en'
+        ? `Total group fund is ${balance.fund} rupees. Total savings ${balance.savings} rupees and active loans ${balance.loans} rupees.`
+        : `सखी मंडल का कुल कोष ${balance.fund} रुपये है। कुल बचत ${balance.savings} रुपये और बकाया ऋण ${balance.loans} रुपये है।`
     );
   };
 
@@ -114,11 +118,11 @@ export default function HomeScreen({ navigation }) {
           <View style={styles.cardHeader}>
             <View style={styles.badgeRow}>
               <View style={styles.pulseDot} />
-              <Text style={styles.cardHeaderTitle}>समूह कुल कोष (FUND BALANCE)</Text>
+              <Text style={styles.cardHeaderTitle}>{t('totalFund')}</Text>
             </View>
             <View style={styles.listenPill}>
               <Volume2 size={14} color="#FBBF24" />
-              <Text style={styles.listenText}>सुनें</Text>
+              <Text style={styles.listenText}>{language === 'en' ? 'Listen' : 'सुनें'}</Text>
             </View>
           </View>
 
@@ -129,13 +133,13 @@ export default function HomeScreen({ navigation }) {
           <View style={styles.statsRow}>
             <View style={styles.statItem}>
               <View style={[styles.statDot, { backgroundColor: '#34D399' }]} />
-              <Text style={styles.statLabel}>कुल बचत: </Text>
+              <Text style={styles.statLabel}>{t('totalSavings')}: </Text>
               <Text style={styles.statValue}>₹{balance.savings.toLocaleString('en-IN')}</Text>
             </View>
 
             <View style={styles.statItem}>
               <View style={[styles.statDot, { backgroundColor: '#FBBF24' }]} />
-              <Text style={styles.statLabel}>बकाया ऋण: </Text>
+              <Text style={styles.statLabel}>{t('activeLoans')}: </Text>
               <Text style={[styles.statValue, { color: '#FCD34D' }]}>₹{balance.loans.toLocaleString('en-IN')}</Text>
             </View>
           </View>
@@ -144,8 +148,8 @@ export default function HomeScreen({ navigation }) {
 
       {/* 2. Quick Action Section Header */}
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>मुख्य कार्य (Quick Actions)</Text>
-        <Text style={styles.sectionSub}>1-टैप शॉर्टकट</Text>
+        <Text style={styles.sectionTitle}>{t('quickActions')}</Text>
+        <Text style={styles.sectionSub}>{language === 'en' ? '1-Tap Shortcuts' : '1-टैप शॉर्टकट'}</Text>
       </View>
 
       {/* 3. ColorOS Aquamorphic Tactile Action Tiles */}
@@ -160,10 +164,10 @@ export default function HomeScreen({ navigation }) {
             <View style={[styles.tileIconCircle, { backgroundColor: '#ECFDF5' }]}>
               <Calendar size={24} color="#165A3E" strokeWidth={2.5} />
             </View>
-            <Text style={styles.tileTitle}>बैठक रजिस्टर</Text>
-            <Text style={styles.tileSubtitle}>साप्ताहिक बैठक</Text>
+            <Text style={styles.tileTitle}>{language === 'en' ? 'Meeting Register' : 'बैठक रजिस्टर'}</Text>
+            <Text style={styles.tileSubtitle}>{t('headerMeeting')}</Text>
             <View style={styles.tileFooter}>
-              <Text style={[styles.tileActionText, { color: '#165A3E' }]}>शुरू करें</Text>
+              <Text style={[styles.tileActionText, { color: '#165A3E' }]}>{language === 'en' ? 'Start' : 'शुरू करें'}</Text>
               <ArrowUpRight size={14} color="#165A3E" />
             </View>
           </TouchableOpacity>
@@ -179,10 +183,10 @@ export default function HomeScreen({ navigation }) {
             <View style={[styles.tileIconCircle, { backgroundColor: '#FFFBEB' }]}>
               <PiggyBank size={24} color="#E8892B" strokeWidth={2.5} />
             </View>
-            <Text style={styles.tileTitle}>बचत संचय</Text>
-            <Text style={styles.tileSubtitle}>बचत दर्ज करें</Text>
+            <Text style={styles.tileTitle}>{language === 'en' ? 'Savings Deposit' : 'बचत संचय'}</Text>
+            <Text style={styles.tileSubtitle}>{language === 'en' ? 'Record Savings' : 'बचत दर्ज करें'}</Text>
             <View style={styles.tileFooter}>
-              <Text style={[styles.tileActionText, { color: '#E8892B' }]}>जमा देखें</Text>
+              <Text style={[styles.tileActionText, { color: '#E8892B' }]}>{language === 'en' ? 'View Deposits' : 'जमा देखें'}</Text>
               <ArrowUpRight size={14} color="#E8892B" />
             </View>
           </TouchableOpacity>
@@ -198,10 +202,10 @@ export default function HomeScreen({ navigation }) {
             <View style={[styles.tileIconCircle, { backgroundColor: '#FFF1F2' }]}>
               <HandCoins size={24} color="#E11D48" strokeWidth={2.5} />
             </View>
-            <Text style={styles.tileTitle}>ऋण व किस्त</Text>
-            <Text style={styles.tileSubtitle}>नया ऋण व EMI</Text>
+            <Text style={styles.tileTitle}>{t('actionLoans')}</Text>
+            <Text style={styles.tileSubtitle}>{language === 'en' ? 'New Loan & EMI' : 'नया ऋण व EMI'}</Text>
             <View style={styles.tileFooter}>
-              <Text style={[styles.tileActionText, { color: '#E11D48' }]}>किस्त खाता</Text>
+              <Text style={[styles.tileActionText, { color: '#E11D48' }]}>{language === 'en' ? 'EMI Ledger' : 'किस्त खाता'}</Text>
               <ArrowUpRight size={14} color="#E11D48" />
             </View>
           </TouchableOpacity>
@@ -217,10 +221,10 @@ export default function HomeScreen({ navigation }) {
             <View style={[styles.tileIconCircle, { backgroundColor: '#EFF6FF' }]}>
               <FileText size={24} color="#2563EB" strokeWidth={2.5} />
             </View>
-            <Text style={styles.tileTitle}>पासबुक व स्कोर</Text>
-            <Text style={styles.tileSubtitle}>PDF व स्कोर</Text>
+            <Text style={styles.tileTitle}>{language === 'en' ? 'Passbook & Score' : 'पासबुक व स्कोर'}</Text>
+            <Text style={styles.tileSubtitle}>{language === 'en' ? 'PDF & Score' : 'PDF व स्कोर'}</Text>
             <View style={styles.tileFooter}>
-              <Text style={[styles.tileActionText, { color: '#2563EB' }]}>डाउनलोड</Text>
+              <Text style={[styles.tileActionText, { color: '#2563EB' }]}>{language === 'en' ? 'Download' : 'डाउनलोड'}</Text>
               <ArrowUpRight size={14} color="#2563EB" />
             </View>
           </TouchableOpacity>
@@ -238,8 +242,8 @@ export default function HomeScreen({ navigation }) {
             <UserCheck size={22} color="#165A3E" strokeWidth={2.5} />
           </View>
           <View style={styles.ckycTextCol}>
-            <Text style={styles.ckycTitle}>सचिव CKYC सत्यापन केंद्र</Text>
-            <Text style={styles.ckycSub}>आधार, पैन व बैंक खाता दस्तावेज़ सत्यापन करें</Text>
+            <Text style={styles.ckycTitle}>{t('ckycTitle')}</Text>
+            <Text style={styles.ckycSub}>{t('ckycSubtitle')}</Text>
           </View>
           <ArrowUpRight size={18} color="#165A3E" />
         </TouchableOpacity>

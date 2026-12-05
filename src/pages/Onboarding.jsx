@@ -59,9 +59,9 @@ export default function Onboarding({ onComplete }) {
   ]);
   const [newMemberName, setNewMemberName] = useState('');
 
-  const handleLanguagePick = (langCode) => {
+  const handleLanguagePick = async (langCode) => {
     setSelectedLang(langCode);
-    changeAppLanguage(langCode);
+    await changeAppLanguage(langCode);
     triggerHaptic('tap');
   };
 

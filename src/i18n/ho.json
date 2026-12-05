@@ -254,5 +254,8 @@
     "loans": "लोन आर किस्ती स्क्रीन। लोन रेनाः हाल नेल मे।",
     "ckyc": "सचिव CKYC केंद्र। सदस्य आः आधार, पैन आर सही जांच मे।",
     "reports": "रिपोर्ट आर पासबुक स्क्रीन। पासबुक डाउनलोड मे।"
+  },
+  "voice": {
+    "fallback_notice": "Voice fallback: this device has no voice for the selected language."
   }
 }

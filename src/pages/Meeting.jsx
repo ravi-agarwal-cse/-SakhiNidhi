@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { getSpeechLocale } from '../lib/nativeSpeech';
 import { motion } from 'framer-motion';
 import { Check, ArrowRight, ArrowLeft, Lock, Volume2, Mic, MicOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -134,7 +135,7 @@ export default function Meeting({ group, onFinish }) {
     triggerHaptic('tap');
 
     startVoiceRecognition({
-      lang: i18n.language === 'en' ? 'en-IN' : 'hi-IN',
+      lang: getSpeechLocale(i18n.language),
       onResult: ({ transcript }) => {
         stopVoiceRecognition();
         setIsListening(false);

@@ -18,9 +18,9 @@ export default function LanguageChips() {
   const { i18n } = useTranslation();
   const currentLang = i18n.language || 'hi';
 
-  const handleSelect = (code) => {
+  const handleSelect = async (code) => {
     triggerHaptic('tap');
-    changeAppLanguage(code);
+    await changeAppLanguage(code);
   };
 
   return (

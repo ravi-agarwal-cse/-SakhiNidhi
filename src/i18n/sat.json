@@ -254,5 +254,8 @@
     "loans": "ᱨᱤᱬ ᱟᱨ ᱠᱤᱥᱛᱤ ᱯᱚᱨᱫᱟ ᱾ ᱨᱤᱬ ᱨᱮᱱᱟᱜ ᱦᱟᱞᱚᱛ ᱧᱮᱞ ᱢᱮ ᱾",
     "ckyc": "ᱥᱩᱛᱨᱮᱛ CKYC ᱛᱟᱞᱢᱟ ᱾ ᱥᱚᱦᱮᱫ ᱟᱜ ᱟᱫᱷᱟᱨ, ᱯᱮᱱ ᱟᱨ ᱥᱩᱦᱤ ᱯᱩᱥᱴᱟᱹᱣ ᱢᱮ ᱾",
     "reports": "ᱨᱤᱯᱳᱨᱴ ᱟᱨ ᱯᱟᱥᱵᱩᱠ ᱯᱚᱨᱫᱟ ᱾ ᱯᱟᱥᱵᱩᱠ ᱟᱨ ᱨᱮᱡᱤᱥᱴᱟᱨ ᱰᱟᱣᱩᱱᱞᱳᱰ ᱢᱮ ᱾"
+  },
+  "voice": {
+    "fallback_notice": "Voice fallback: this device has no voice for the selected language."
   }
 }

@@ -18,6 +18,9 @@ android {
     }
     buildTypes {
         release {
+            // CI preview APK is signed with the generated debug key. Replace with a
+            // protected production keystore before publishing a production release.
+            signingConfig signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

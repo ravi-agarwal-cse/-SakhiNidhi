@@ -43,3 +43,8 @@ mobile/android/
 *.apk
 *.pdf
 
+
+# Keep safe environment templates in version control
+!.env.example
+!backend/.env.example
+!mobile/.env.example

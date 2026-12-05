@@ -14,12 +14,12 @@ SakhiNidhi is engineered specifically for tribal women Self-Help Group (SHG) tre
 1. **Icon-First Design:** Every primary action has a prominent, easily recognizable SVG icon (coins = savings, hand with coin = loan, calendar = meeting, people = attendance, bar chart = reports).
 2. **Accessible Tap Targets & Typography:** Minimum touch target **56x56px**, high WCAG AA contrast, clean proportional text hierarchy.
 3. **One Screen, One Action:** Single primary action fixed at the bottom within comfortable thumb reach.
-4. **Universal Voice Assistance:** Every screen features a speaker button that reads its purpose and key amounts aloud (`SpeechSynthesis` with `hi-IN`).
+4. **Voice Assistance:** Browser speaker controls use browser speech synthesis where available. The existing native Android app uses its Expo speech service; full multilingual native speech parity is still in progress.
 5. **Triple Confirmation Feedback:** Every financial transaction gives triple confirmation:
    - 🟢 Animated green tick mark
    - 🗣️ Spoken read-back (e.g. *"Sita Hansda, बचत 100 रुपये जमा हुए"*)
    - 📳 Tactile haptic vibration (`navigator.vibrate`)
-6. **Voice Amount Entry + Hindi Number Parsing:** Web Speech recognition parses spoken Hindi amounts (*"sau" -> 100, "do sau" -> 200, "paanch sau" -> 500, "ek hazaar" -> 1000, "dedh sau" -> 150*) alongside an on-screen numeric keypad.
+6. **Voice Amount Entry:** Browser builds use the Web Speech API where supported. The native APK retains its current keypad and speech-output behavior; native hybrid speech-to-text is not yet integrated. Hindi/English number parsing is available in the browser voice path. The numeric keypad always remains available.
 7. **Multi-Language Inclusion:** English, Hindi (हिन्दी), Santhali in Ol Chiki script (ᱥᱟᱱᱛᱟᱲᱤ), Ho (ᱦᱳ), and Mundari (ᱢᱩᱱᱰᱟᱨᱤ), rendered via Google Fonts (`Noto Sans Ol Chiki`, `Noto Sans Devanagari`).
 
 ---
@@ -39,10 +39,10 @@ SakhiNidhi is engineered specifically for tribal women Self-Help Group (SHG) tre
 
 - **Frontend:** React 19, Vite, Tailwind CSS (Mobile-First responsive tokens)
 - **Local Source of Truth (Offline):** Dexie.js (IndexedDB)
-- **Mobile Packaging & OTA Updates:** `@capacitor/core`, `@capacitor/cli` (`capacitor.config.json`)
+- **Android APK:** Expo SDK 52 / React Native 0.76 in `mobile/`, with Hermes and Expo prebuild
 - **PWA & Offline Service Worker:** `vite-plugin-pwa` with precache & runtime Google Font caching
 - **Internationalization:** `i18next` + `react-i18next`
-- **Voice Synthesis & Input:** Web Speech API (hi-IN) + custom Hindi number parser
+- **Voice Synthesis & Input:** Existing Expo speech output in the native app; Web Speech APIs in supported browsers; Hindi/English number-word parser in the browser voice path
 - **Reporting & Registers:** `jsPDF` + `jspdf-autotable` (Passbook, Cash Book, Loan Register, Attendance)
 - **Data Visualizations:** `Chart.js` + `react-chartjs-2`
 - **QR Code Generation:** `qrcode`
@@ -58,7 +58,7 @@ SakhiNidhi is engineered specifically for tribal women Self-Help Group (SHG) tre
 git clone https://github.com/your-username/SakhiNidhi.git
 cd SakhiNidhi
 
-# 2. Install dependencies (Node 18+)
+# 2. Install dependencies (Node 22+)
 npm install
 
 # 3. Run unit tests (Finance engine & Voice parser)
@@ -74,6 +74,15 @@ npm run preview
 
 Open `http://localhost:5173` in your browser.
 
+### Build the Android APK (existing React Native application)
+
+The installable APK is built from the existing Expo / React Native project in `mobile/`. The browser application remains the separate React/Vite project at the repository root. This preserves the existing native APK screens instead of replacing them with a WebView.
+
+For a local Windows debug APK, install Node.js and the Android SDK/JDK, then run `build-android-apk.cmd` from the repository root. The script generates `mobile/android`, builds `app-debug.apk`, and copies it to `SakhiNidhi.apk` in the repository root.
+
+For the CI release APK and AAB, push the project to the `main` branch or manually run **Build React Native Android APK & AAB** under GitHub Actions. A successful run publishes `SakhiNidhi.apk` and `SakhiNidhi.aab` as workflow artifacts. CI signing is suitable for test installation; configure a protected production signing key before distribution as a production release.
+
+The browser language selector and browser voice APIs are not automatically shared with the separate React Native app. Full native multilingual localization and hybrid Android speech recognition remain follow-up implementation work.
 ---
 
 ## 📊 Pre-Loaded Demo Data & Features
@@ -93,7 +102,7 @@ The app automatically seeds a realistic 3-month history for instant demonstratio
 
 ## ☁️ Cloud Sync & Supabase Setup (Optional)
 
-SakhiNidhi runs **100% offline without cloud setup** (gracefully displaying *"Offline Mode - Local Storage"*). To enable remote cloud backups:
+SakhiNidhi keeps its local accounting data on the device and can continue core workflows offline without cloud setup (gracefully displaying *"Offline Mode - Local Storage"*). Cloud backup/synchronization requires connectivity. Speech recognition availability depends on the installed on-device language model or the system/browser recognition service. To enable remote cloud backups:
 
 1. Create a free account at [Supabase](https://supabase.com/).
 2. Create a new free project and run the following SQL in the **SQL Editor**:
@@ -204,22 +213,12 @@ VITE_SUPABASE_ANON_KEY=your-anon-key-here
 
 ---
 
-## 📱 Generating Downloadable Android APK & Over-The-Air (OTA) Updates
+## 📱 Android APK distribution and updates
 
-### Option A: Direct Download (Ready Right Now)
-A binary Android APK package is pre-built and placed at:
-- `public/downloads/sakhinidhi.apk`
-- Any visitor clicking **"Download APK"** on the website downloads this binary Android package directly.
-
-### Option B: Cloud Build with PWABuilder (Zero Local Tools)
-1. Open [PWABuilder](https://www.pwabuilder.com/) in your browser.
-2. Enter your live Vercel URL and click **Start**.
-3. Click **Package for Stores** -> **Android** -> **Build APK**.
-4. Replace `public/downloads/sakhinidhi.apk` with the signed production APK.
-
-### Option C: Capacitor Live Updates (OTA)
-- Configured in `capacitor.config.json` with App ID `org.sakhinidhi.app`.
-- Supports Over-The-Air (OTA) updates using Capgo or Ionic Appflow so code updates can be pushed to installed phones without re-installing the APK.
+- The APK is generated by the React Native GitHub Actions workflow. Download it from a successful workflow run under **Actions → Build React Native Android APK & AAB → Artifacts**.
+- A local debug build can be created with `build-android-apk.cmd`; it is copied to `SakhiNidhi.apk` at the repository root.
+- The website's `public/downloads/` folder is not populated with a fresh APK until a build artifact is deliberately copied there and deployed.
+- Automatic over-the-air updates are **not configured** for the current Expo / React Native APK. A normal web deployment does not update an already-installed native APK; distribute a newly built APK or configure a compatible native update service later.
 
 ---
 
